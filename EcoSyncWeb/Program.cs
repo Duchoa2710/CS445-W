@@ -19,23 +19,13 @@ var storagePaths = new AppStoragePaths(dataDirectory, builder.Environment.WebRoo
 builder.Services.AddSingleton(storagePaths);
 
 // Kết nối MySQL trên VPS. Render có thể ghi đè bằng ConnectionStrings__DefaultConnection.
-var useSqlite = builder.Configuration["Database:Provider"] == "Sqlite";
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Thiếu cấu hình ConnectionStrings:DefaultConnection.");
-if (useSqlite)
-{
-    var databasePath = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "ecosync-demo.db");
-    Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
-    builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite($"Data Source={databasePath}"));
-}
-else
-{
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseMySql(
         connectionString,
         ServerVersion.Parse("9.7.2-mysql"),
         mySqlOptions => mySqlOptions.EnableRetryOnFailure()));
-}
 
 // Cấu hình Cookie Authentication
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -59,10 +49,7 @@ Directory.CreateDirectory(storagePaths.ProjectImagesDirectory);
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    if (useSqlite)
-        dbContext.Database.EnsureCreated();
-    else
-        dbContext.Database.Migrate();
+    dbContext.Database.Migrate();
     SeedData(dbContext);
 }
 // Seed tài khoản demo chuẩn (mật khẩu đã băm BCrypt) + tin tức mẫu
